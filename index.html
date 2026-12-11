@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinCalc Pro｜智慧貸款試算與多方案比較系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+    }
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+    .tab-active {
+      background-color: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+    .tab-inactive {
+      background-color: #ffffff;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-lg shadow">
+          NT$
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">FinCalc Pro 智慧貸款試算器</h1>
+          <p class="text-xs text-slate-400">支援本息/本金平均攤還、寬限期試算、多方案比較與 CSV 匯出</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+          Vibe Coding 專題作品
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          純前端零後端架構
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Quick Preset Templates -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <span class="text-sm font-semibold text-slate-700">⚡ 快速帶入常見貸款範本：</span>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="applyPreset(1000, 2.18, 30, 3, 'equal-pi', '新青安/一般房貸')"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition">
+            🏠 房屋貸款 (1,000萬 / 30年 / 2.18%)
+          </button>
+          <button onclick="applyPreset(80, 3.5, 5, 0, 'equal-pi', '新車購車貸款')"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
+            🚗 汽車貸款 (80萬 / 5年 / 3.5%)
+          </button>
+          <button onclick="applyPreset(50, 4.8, 7, 0, 'equal-pi', '個人信用貸款')"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition">
+            💳 個人信貸 (50萬 / 7年 / 4.8%)
+          </button>
+          <button onclick="applyPreset(30, 1.775, 8, 0, 'equal-p', '就學貸款(本金攤還)')"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 transition">
+            🎓 就學貸款 (30萬 / 8年 / 1.775%)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Validation Alert Banner -->
+    <div id="errorBanner" class="hidden bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-xl shadow-sm flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="font-bold">⚠️ 輸入數值異常：</span>
+        <span id="errorMessage" class="text-sm"></span>
+      </div>
+      <button onclick="resetToDefault()" class="text-xs bg-red-600 text-white px-3 py-1 rounded-lg hover:bg-red-700">
+        恢復預設值
+      </button>
+    </div>
+
+    <!-- Main Calculator Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Column: Input Controls (5 cols) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h2 class="text-lg font-bold text-slate-800">1. 貸款條件設定</h2>
+          <span id="currentPresetBadge" class="text-xs px-2.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+            自訂試算
+          </span>
+        </div>
+
+        <!-- Repayment Method Toggle -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-2">還款方式</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnEqualPI" type="button" onclick="setMethod('equal-pi')"
+              class="tab-active py-2.5 px-3 rounded-xl border text-sm font-semibold transition text-center">
+              本息平均攤還
+              <span class="block text-[11px] font-normal opacity-85">每月固定還款額</span>
+            </button>
+            <button id="btnEqualP" type="button" onclick="setMethod('equal-p')"
+              class="tab-inactive py-2.5 px-3 rounded-xl border text-sm font-semibold transition text-center">
+              本金平均攤還
+              <span class="block text-[11px] font-normal opacity-85">每月遞減、總利息較省</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Loan Amount (萬元) -->
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label for="loanAmount" class="text-sm font-semibold text-slate-700">貸款總金額（萬元）</label>
+            <div class="flex items-center gap-1">
+              <input id="loanAmount" type="number" min="1" max="10000" step="1" value="1000"
+                class="w-28 text-right font-bold text-blue-600 border border-slate-300 rounded-lg px-2.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <span class="text-sm text-slate-500">萬元</span>
+            </div>
+          </div>
+          <input id="loanAmountSlider" type="range" min="10" max="5000" step="10" value="1000" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>10萬</span>
+            <span>2,500萬</span>
+            <span>5,000萬</span>
+          </div>
+        </div>
+
+        <!-- Annual Interest Rate (%) -->
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label for="interestRate" class="text-sm font-semibold text-slate-700">貸款年利率（%）</label>
+            <div class="flex items-center gap-1">
+              <input id="interestRate" type="number" min="0" max="30" step="0.01" value="2.18"
+                class="w-28 text-right font-bold text-blue-600 border border-slate-300 rounded-lg px-2.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <span class="text-sm text-slate-500">%</span>
+            </div>
+          </div>
+          <input id="interestRateSlider" type="range" min="0" max="15" step="0.05" value="2.18" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>0%</span>
+            <span>7.5%</span>
+            <span>15%</span>
+          </div>
+        </div>
+
+        <!-- Loan Term (Years) -->
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label for="loanYears" class="text-sm font-semibold text-slate-700">貸款年限（年）</label>
+            <div class="flex items-center gap-1">
+              <input id="loanYears" type="number" min="1" max="40" step="1" value="30"
+                class="w-28 text-right font-bold text-blue-600 border border-slate-300 rounded-lg px-2.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <span class="text-sm text-slate-500">年 (<span id="totalMonthsLabel">360</span>期)</span>
+            </div>
+          </div>
+          <input id="loanYearsSlider" type="range" min="1" max="40" step="1" value="30" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>1年</span>
+            <span>20年</span>
+            <span>40年</span>
+          </div>
+        </div>
+
+        <!-- Grace Period (Years) -->
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label for="graceYears" class="text-sm font-semibold text-slate-700">寬限期（只繳息不還本）</label>
+            <div class="flex items-center gap-1">
+              <input id="graceYears" type="number" min="0" max="10" step="1" value="0"
+                class="w-28 text-right font-bold text-blue-600 border border-slate-300 rounded-lg px-2.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <span class="text-sm text-slate-500">年</span>
+            </div>
+          </div>
+          <input id="graceYearsSlider" type="range" min="0" max="5" step="1" value="0" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>無寬限期</span>
+            <span>3年</span>
+            <span>5年</span>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+          <button onclick="addToCompare()"
+            class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition shadow-sm">
+            ＋ 加入方案比較（最多3組）
+          </button>
+          <button onclick="exportCSV()"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition shadow-sm">
+            📥 匯出 CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Column: Results & Visual Charts (7 cols) -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- Key Metrics Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-2xl p-5 shadow-sm">
+            <p class="text-xs font-medium text-blue-100 uppercase tracking-wider">首期應繳月付金</p>
+            <p id="firstMonthPay" class="text-3xl font-bold mt-1">NT$ 37,870</p>
+            <p id="secondaryPayNote" class="text-xs text-blue-100 mt-2">每期固定本息攤還金額</p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+            <div>
+              <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">本息總還款金額</p>
+              <p id="totalRepayment" class="text-2xl font-bold text-slate-900 mt-1">NT$ 13,633,200</p>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between text-xs">
+              <span class="text-slate-500">貸款本金：<strong id="principalDisplay" class="text-slate-800">NT$ 10,000,000</strong></span>
+              <span class="text-amber-600 font-semibold">總利息：<strong id="totalInterest">NT$ 3,633,200</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Container -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <!-- Doughnut Chart -->
+          <div class="md:col-span-5 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col items-center justify-center">
+            <h3 class="text-sm font-bold text-slate-700 mb-3 self-start">本金 vs. 利息結構佔比</h3>
+            <div class="w-44 h-44 relative">
+              <canvas id="ratioChart"></canvas>
+            </div>
+            <p id="interestRatioText" class="text-xs text-slate-500 mt-3 text-center">
+              總利息佔總還款額 <strong class="text-amber-600">26.6%</strong>
+            </p>
+          </div>
+
+          <!-- Yearly Bar Chart -->
+          <div class="md:col-span-7 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-700 mb-3">逐年本金與利息償還趨勢</h3>
+            <div class="h-52">
+              <canvas id="yearlyChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Plan Comparison Box -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">📊 多方案比較表（最多保留 3 組試算紀錄）</h3>
+              <p class="text-xs text-slate-500">調整左側利率、年限或還款方式後，點擊「加入方案比較」即可並排對照</p>
+            </div>
+            <button onclick="clearCompare()" class="text-xs text-slate-400 hover:text-red-500 underline">
+              清空比較
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-2 px-3">方案名稱</th>
+                  <th class="py-2 px-3">貸款條件</th>
+                  <th class="py-2 px-3 text-right">首期月付</th>
+                  <th class="py-2 px-3 text-right">總利息支出</th>
+                  <th class="py-2 px-3 text-right">總還款額</th>
+                </tr>
+              </thead>
+              <tbody id="compareTableBody" class="divide-y divide-slate-100">
+                <tr>
+                  <td colspan="5" class="py-4 text-center text-slate-400">
+                    尚未加入任何比較方案，請點擊左側「＋ 加入方案比較」按鈕
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Amortization Schedule Table -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">2. 還款攤還明細表</h2>
+          <p class="text-xs text-slate-500">完整揭露每期償還本金、利息與剩餘貸款餘額</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="viewYearlyBtn" onclick="setScheduleView('yearly')"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white">
+            依年度彙總檢視
+          </button>
+          <button id="viewMonthlyBtn" onclick="setScheduleView('monthly')"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">
+            依月份逐期檢視
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-96 overflow-y-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-xs text-right border-collapse">
+          <thead class="bg-slate-800 text-white sticky top-0">
+            <tr>
+              <th class="py-2.5 px-4 text-left" id="periodColHeader">年度</th>
+              <th class="py-2.5 px-4">本期應繳總額</th>
+              <th class="py-2.5 px-4">償還本金</th>
+              <th class="py-2.5 px-4">支付利息</th>
+              <th class="py-2.5 px-4">剩餘本金餘額</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody" class="divide-y divide-slate-100 font-mono">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 py-6 text-center text-xs text-slate-400">
+    FinCalc Pro 智慧貸款試算器 ｜ Vibe Coding 軟體工程實作專題 ｜ 試算結果僅供財務規劃參考
+  </footer>
+
+  <script>
+    // State variables
+    let currentMethod = 'equal-pi'; // 'equal-pi' or 'equal-p'
+    let scheduleView = 'yearly';    // 'yearly' or 'monthly'
+    let currentPresetName = '房屋貸款範本';
+    let monthlySchedule = [];
+    let yearlySchedule = [];
+    let compareList = [];
+    let ratioChartInstance = null;
+    let yearlyChartInstance = null;
+
+    const fmt = (num) => 'NT$ ' + Math.round(num).toLocaleString('zh-TW');
+
+    // Sync sliders and number inputs
+    function bindSync(inputId, sliderId) {
+      const inputEl = document.getElementById(inputId);
+      const sliderEl = document.getElementById(sliderId);
+      inputEl.addEventListener('input', () => {
+        currentPresetName = '自訂試算';
+        document.getElementById('currentPresetBadge').textContent = currentPresetName;
+        if (parseFloat(inputEl.value) <= parseFloat(sliderEl.max)) {
+          sliderEl.value = inputEl.value;
+        }
+        calculateLoan();
+      });
+      sliderEl.addEventListener('input', () => {
+        currentPresetName = '自訂試算';
+        document.getElementById('currentPresetBadge').textContent = currentPresetName;
+        inputEl.value = sliderEl.value;
+        calculateLoan();
+      });
+    }
+
+    bindSync('loanAmount', 'loanAmountSlider');
+    bindSync('interestRate', 'interestRateSlider');
+    bindSync('loanYears', 'loanYearsSlider');
+    bindSync('graceYears', 'graceYearsSlider');
+
+    function setMethod(method) {
+      currentMethod = method;
+      document.getElementById('btnEqualPI').className =
+        (method === 'equal-pi' ? 'tab-active' : 'tab-inactive') +
+        ' py-2.5 px-3 rounded-xl border text-sm font-semibold transition text-center';
+      document.getElementById('btnEqualP').className =
+        (method === 'equal-p' ? 'tab-active' : 'tab-inactive') +
+        ' py-2.5 px-3 rounded-xl border text-sm font-semibold transition text-center';
+      calculateLoan();
+    }
+
+    function setScheduleView(view) {
+      scheduleView = view;
+      document.getElementById('viewYearlyBtn').className =
+        view === 'yearly'
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white'
+          : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200';
+      document.getElementById('viewMonthlyBtn').className =
+        view === 'monthly'
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white'
+          : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200';
+      document.getElementById('periodColHeader').textContent = view === 'yearly' ? '年度' : '期數（月）';
+      renderScheduleTable();
+    }
+
+    function applyPreset(amountWan, rate, years, grace, method, label) {
+      document.getElementById('loanAmount').value = amountWan;
+      document.getElementById('loanAmountSlider').value = Math.min(amountWan, 5000);
+      document.getElementById('interestRate').value = rate;
+      document.getElementById('interestRateSlider').value = Math.min(rate, 15);
+      document.getElementById('loanYears').value = years;
+      document.getElementById('loanYearsSlider').value = years;
+      document.getElementById('graceYears').value = grace;
+      document.getElementById('graceYearsSlider').value = grace;
+      currentPresetName = label;
+      document.getElementById('currentPresetBadge').textContent = label;
+      setMethod(method);
+    }
+
+    function resetToDefault() {
+      applyPreset(1000, 2.18, 30, 0, 'equal-pi', '房屋貸款範本');
+    }
+
+    function showError(msg) {
+      const banner = document.getElementById('errorBanner');
+      document.getElementById('errorMessage').textContent = msg;
+      banner.classList.remove('hidden');
+    }
+
+    function hideError() {
+      document.getElementById('errorBanner').classList.add('hidden');
+    }
+
+    function calculateLoan() {
+      const amountWan = parseFloat(document.getElementById('loanAmount').value);
+      const annualRate = parseFloat(document.getElementById('interestRate').value);
+      const years = parseInt(document.getElementById('loanYears').value, 10);
+      const graceYears = parseInt(document.getElementById('graceYears').value, 10) || 0;
+
+      // Validation checks
+      if (isNaN(amountWan) || amountWan <= 0) {
+        showError('貸款總金額必須大於 0 萬元！');
+        return;
+      }
+      if (isNaN(annualRate) || annualRate < 0 || annualRate > 100) {
+        showError('貸款年利率必須介於 0% 至 100% 之間！');
+        return;
+      }
+      if (isNaN(years) || years < 1 || years > 50) {
+        showError('貸款年限必須為 1 至 50 年之間的整數！');
+        return;
+      }
+      if (graceYears < 0 || graceYears >= years) {
+        showError('寬限期年數必須大於等於 0，且小於貸款總年限！');
+        return;
+      }
+      hideError();
+
+      const principal = amountWan * 10000;
+      const totalMonths = years * 12;
+      const graceMonths = graceYears * 12;
+      const repayMonths = totalMonths - graceMonths;
+      const monthlyRate = (annualRate / 100) / 12;
+
+      document.getElementById('totalMonthsLabel').textContent = totalMonths;
+
+      monthlySchedule = [];
+      yearlySchedule = [];
+      let balance = principal;
+      let totalInterest = 0;
+      let totalPayment = 0;
+
+      // Precompute Equal-PI monthly payment after grace period
+      let fixedPIPayment = 0;
+      if (currentMethod === 'equal-pi') {
+        if (monthlyRate === 0) {
+          fixedPIPayment = principal / repayMonths;
+        } else {
+          const factor = Math.pow(1 + monthlyRate, repayMonths);
+          fixedPIPayment = principal * (monthlyRate * factor) / (factor - 1);
+        }
+      }
+
+      // Precompute Equal-P monthly principal after grace period
+      const fixedPrincipalPart = principal / repayMonths;
+
+      let yearAcc = { year: 1, payment: 0, principal: 0, interest: 0, endBalance: principal };
+
+      for (let m = 1; m <= totalMonths; m++) {
+        const interestForMonth = balance * monthlyRate;
+        let principalForMonth = 0;
+        let paymentForMonth = 0;
+
+        if (m <= graceMonths) {
+          // Grace period: interest only
+          principalForMonth = 0;
+          paymentForMonth = interestForMonth;
+        } else if (currentMethod === 'equal-pi') {
+          paymentForMonth = fixedPIPayment;
+          principalForMonth = paymentForMonth - interestForMonth;
+          if (m === totalMonths) {
+            principalForMonth = balance;
+            paymentForMonth = principalForMonth + interestForMonth;
+          }
+        } else {
+          // Equal Principal
+          principalForMonth = (m === totalMonths) ? balance : fixedPrincipalPart;
+          paymentForMonth = principalForMonth + interestForMonth;
+        }
+
+        balance = Math.max(0, balance - principalForMonth);
+        totalInterest += interestForMonth;
+        totalPayment += paymentForMonth;
+
+        monthlySchedule.push({
+          month: m,
+          payment: paymentForMonth,
+          principal: principalForMonth,
+          interest: interestForMonth,
+          balance: balance
+        });
+
+        yearAcc.payment += paymentForMonth;
+        yearAcc.principal += principalForMonth;
+        yearAcc.interest += interestForMonth;
+        yearAcc.endBalance = balance;
+
+        if (m % 12 === 0) {
+          yearlySchedule.push({ ...yearAcc });
+          yearAcc = { year: Math.floor(m / 12) + 1, payment: 0, principal: 0, interest: 0, endBalance: balance };
+        }
+      }
+
+      // Update Summary Cards
+      const firstMonthPay = monthlySchedule[0].payment;
+      const afterGracePay = monthlySchedule[graceMonths].payment;
+      const lastMonthPay = monthlySchedule[totalMonths - 1].payment;
+
+      document.getElementById('firstMonthPay').textContent = fmt(firstMonthPay);
+      if (graceYears > 0) {
+        document.getElementById('secondaryPayNote').textContent =
+          `前 ${graceYears} 年寬限期月付 ${fmt(firstMonthPay)} → 寬限期後首月 ${fmt(afterGracePay)}`;
+      } else if (currentMethod === 'equal-p') {
+        document.getElementById('secondaryPayNote').textContent =
+          `逐月遞減至末期月付 ${fmt(lastMonthPay)}`;
+      } else {
+        document.getElementById('secondaryPayNote').textContent = '全期每月固定本息攤還金額';
+      }
+
+      document.getElementById('totalRepayment').textContent = fmt(totalPayment);
+      document.getElementById('principalDisplay').textContent = fmt(principal);
+      document.getElementById('totalInterest').textContent = fmt(totalInterest);
+
+      const interestShare = totalPayment > 0 ? ((totalInterest / totalPayment) * 100).toFixed(1) : '0.0';
+      document.getElementById('interestRatioText').innerHTML =
+        `總利息佔總還款額 <strong class="text-amber-600">${interestShare}%</strong>`;
+
+      updateCharts(principal, totalInterest);
+      renderScheduleTable();
+    }
+
+    function updateCharts(principal, totalInterest) {
+      // 1. Doughnut Chart
+      const ctx1 = document.getElementById('ratioChart').getContext('2d');
+      if (ratioChartInstance) ratioChartInstance.destroy();
+      ratioChartInstance = new Chart(ctx1, {
+        type: 'doughnut',
+        data: {
+          labels: ['貸款本金', '總利息支出'],
+          datasets: [{
+            data: [Math.round(principal), Math.round(totalInterest)],
+            backgroundColor: ['#2563eb', '#f59e0b'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+
+      // 2. Yearly Stacked Bar Chart
+      const ctx2 = document.getElementById('yearlyChart').getContext('2d');
+      if (yearlyChartInstance) yearlyChartInstance.destroy();
+      yearlyChartInstance = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+          labels: yearlySchedule.map(y => `第${y.year}年`),
+          datasets: [
+            {
+              label: '償還本金',
+              data: yearlySchedule.map(y => Math.round(y.principal)),
+              backgroundColor: '#2563eb',
+              borderRadius: 3
+            },
+            {
+              label: '支付利息',
+              data: yearlySchedule.map(y => Math.round(y.interest)),
+              backgroundColor: '#f59e0b',
+              borderRadius: 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 }, maxTicksLimit: 10 } },
+            y: {
+              stacked: true,
+              ticks: {
+                font: { size: 10 },
+                callback: (val) => (val / 10000).toFixed(0) + '萬'
+              }
+            }
+          },
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderScheduleTable() {
+      const tbody = document.getElementById('scheduleBody');
+      const rows = scheduleView === 'yearly' ? yearlySchedule : monthlySchedule;
+      tbody.innerHTML = rows.map(item => `
+        <tr class="hover:bg-blue-50/50">
+          <td class="py-2 px-4 text-left font-sans font-medium text-slate-700">
+            ${scheduleView === 'yearly' ? `第 ${item.year} 年` : `第 ${item.month} 期`}
+          </td>
+          <td class="py-2 px-4 font-semibold text-slate-900">${fmt(item.payment)}</td>
+          <td class="py-2 px-4 text-blue-600">${fmt(item.principal)}</td>
+          <td class="py-2 px-4 text-amber-600">${fmt(item.interest)}</td>
+          <td class="py-2 px-4 text-slate-500">${fmt(scheduleView === 'yearly' ? item.endBalance : item.balance)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function addToCompare() {
+      if (monthlySchedule.length === 0) return;
+      const amountWan = parseFloat(document.getElementById('loanAmount').value);
+      const rate = parseFloat(document.getElementById('interestRate').value);
+      const years = parseInt(document.getElementById('loanYears').value, 10);
+      const grace = parseInt(document.getElementById('graceYears').value, 10) || 0;
+      const methodLabel = currentMethod === 'equal-pi' ? '本息平均' : '本金平均';
+
+      const totalInterest = monthlySchedule.reduce((s, x) => s + x.interest, 0);
+      const totalPayment = monthlySchedule.reduce((s, x) => s + x.payment, 0);
+
+      if (compareList.length >= 3) {
+        compareList.shift();
+      }
+      compareList.push({
+        name: `方案 ${compareList.length + 1}`,
+        detail: `${amountWan}萬 / ${years}年 / ${rate}% (${methodLabel}${grace > 0 ? `/寬限${grace}年` : ''})`,
+        firstPay: monthlySchedule[0].payment,
+        totalInterest,
+        totalPayment
+      });
+      renderCompareTable();
+    }
+
+    function clearCompare() {
+      compareList = [];
+      renderCompareTable();
+    }
+
+    function renderCompareTable() {
+      const tbody = document.getElementById('compareTableBody');
+      if (compareList.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-4 text-center text-slate-400">
+              尚未加入任何比較方案，請點擊左側「＋ 加入方案比較」按鈕
+            </td>
+          </tr>`;
+        return;
+      }
+      tbody.innerHTML = compareList.map((plan, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-bold text-blue-700">方案 ${idx + 1}</td>
+          <td class="py-2.5 px-3 text-slate-600">${plan.detail}</td>
+          <td class="py-2.5 px-3 text-right font-semibold">${fmt(plan.firstPay)}</td>
+          <td class="py-2.5 px-3 text-right text-amber-600 font-semibold">${fmt(plan.totalInterest)}</td>
+          <td class="py-2.5 px-3 text-right font-bold text-slate-900">${fmt(plan.totalPayment)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function exportCSV() {
+      if (monthlySchedule.length === 0) return;
+      let csv = '\uFEFF期數(月),本期應繳總額(元),償還本金(元),支付利息(元),剩餘本金餘額(元)\n';
+      monthlySchedule.forEach(row => {
+        csv += `${row.month},${Math.round(row.payment)},${Math.round(row.principal)},${Math.round(row.interest)},${Math.round(row.balance)}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `貸款還款攤還表_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', calculateLoan);
+  </script>
+</body>
+</html>
